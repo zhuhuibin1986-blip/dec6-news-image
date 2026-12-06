@@ -11,6 +11,20 @@ import sys
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MAX_BYTES = 1_048_576  # 1 MiB cap for the entry image
+WIDTH, HEIGHT = 1024, 1024  # the front page is rendered at this size
+
+
+def read_png_size(path):
+    """Return (width, height) from the PNG IHDR chunk."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if len(head) < 24 or head[:8] != PNG_MAGIC:
+        return None
+    if head[12:16] != b"IHDR":
+        return None
+    width = int.from_bytes(head[16:20], "big")
+    height = int.from_bytes(head[20:24], "big")
+    return width, height
 
 
 def main():
@@ -24,6 +38,10 @@ def main():
     size = os.path.getsize(src)
     if size > MAX_BYTES:
         print(f"error: entry.png is {size} bytes, over the 1 MiB cap", file=sys.stderr)
+        return 1
+    dims = read_png_size(src)
+    if dims != (WIDTH, HEIGHT):
+        print(f"error: entry.png is {dims}, expected {(WIDTH, HEIGHT)}", file=sys.stderr)
         return 1
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
